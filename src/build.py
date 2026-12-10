@@ -13,6 +13,11 @@ for U in js:
     if x['m'] not in a['ko']:
       i=h('ko','ko-KR-SunHiNeural','+12%',x['m']);a['ko'][x['m']]=i
       if i not in have:new.append(f"{i}\tko\t{x['m']}\t+12%\tko-KR-SunHiNeural\t");have.add(i)
+zt=json.loads(subprocess.check_output(['node','-e','const vm=require("vm"),fs=require("fs");const c={window:{}};vm.createContext(c);for(const f of ["units_zh.js","units_zh2.js"])vm.runInContext(fs.readFileSync(f,"utf8"),c);const o=[];for(const U of c.window.__UNITS_ZH)for(const x of [...U.W,...U.S,...U.D]){o.push(x.ja);(x.parts||[]).forEach(p=>o.push(p[0]));}console.log(JSON.stringify(o))']))
+for t in zt:
+  if t and t not in a['zh']:
+    i=h('zh','zh-CN-XiaoxiaoNeural','0%',t);a['zh'][t]=i
+    if i not in have:new.append(f"{i}\tzh\t{t}\t0%\tzh-CN-XiaoxiaoNeural\t");have.add(i)
 allm=json.loads(subprocess.check_output(['node','-e','const vm=require("vm"),fs=require("fs");const c={window:{}};vm.createContext(c);for(const f of ["content.js","units23.js","units47.js","units89.js","units1012.js","units1315.js","units_zh.js","units_zh2.js"])vm.runInContext(fs.readFileSync(f,"utf8"),c);vm.runInContext("var __o=[];for(const x of [...WORDS,...SENTS,...DIALOG])__o.push(x.m);for(const U of [...window.__EXTRA_UNITS,...window.__UNITS_ZH])for(const x of [...U.W,...U.S,...U.D])__o.push(x.m);",c);console.log(JSON.stringify(c.__o))']))
 for m in allm:
   if m and m not in a['ko']:

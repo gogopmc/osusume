@@ -385,6 +385,7 @@ const ANC={},DESC={};ITEMS.forEach(i=>{ANC[i.id]=walk(i.id,x=>UP[x]);DESC[i.id]=
 const dnOK=it=>(it.dn||[]).every(c=>{const s=S.st[c];return s&&(s.eo||s.kn||(s.ok||0)>=1||(s.wrong||0)>=3);});
 const covered=it=>ANC[it.id].some(a=>{const s=S.st[a];return s&&(s.eo||s.kn);});
 const TLABEL={w:"단어",s:"문장",d:"실전 대화",l:"손님 말 알아듣기"};
+const TL=it=>it.f?"말 틀":TLABEL[it.t];
 
 /* ---------- 반복 규칙 ----------
    간격(분): 처음 2 → 맞음 ×5 / 틀림 ×0.5(+3문제 뒤 재출제) / 이미 알아요 ×20. 최소 2분, 최대 6개월.
@@ -513,7 +514,13 @@ function markShown(it){sessN[it.id]=(sessN[it.id]||0)+1;(WIN[it.id]||[]).forEach
 function creditWords(it){(WIN[it.id]||[]).forEach(w=>{if(w===it.id)return;const st=S.st[w];if(!st)return;
   if(st.dueStep!=null)st.dueStep=Math.max(st.dueStep,S.step+10);else if(st.dueAt!=null)st.dueAt=Math.max(st.dueAt,Date.now()+Math.min(st.ivl,1440)*MIN*.5);});}
 function introOrListen(it){if(it.dn&&it.dn.length){const s={ok:0,wrong:0,lad:1};S.step++;schedule(s,FIRST);s.dueStep=S.step+LADDER[1];s.seen=S.step-COOL;S.unitStart=S.unitStart||{};if(S.unitStart[UK(it.u)]==null)S.unitStart[UK(it.u)]=Date.now();S.sinceNew=0;S.newRun=(S.newRun||0)+1;S.st[it.id]=s;return show({type:"quiz",id:it.id,first:true});}if(it.t==="l"){const s={ok:0,wrong:0};S.step++;schedule(s,FIRST);s.seen=S.step-COOL;S.st[it.id]=s;return show({type:"quiz",id:it.id,first:true});}return show({type:"intro",id:it.id});}
-function next(){
+// 새로 생긴 사다리 아래 단계: 위 단계를 이미 맞힌 사람에게는 '이미 앎'으로 넣는다(진도 보존). 기록마다 한 번만
+let migS=null;
+function ladMig(){if(migS===S)return;migS=S;let n=0;
+  ITEMS.forEach(it=>{if(S.st[it.id]||!ANC[it.id].length)return;
+    if(ANC[it.id].some(a=>{const s=S.st[a];return s&&(s.kn||s.eo||(s.ok||0)>=1);})){const s={ok:1,wrong:0,eo:1,seen:S.step};schedule(s,KNOWN1);S.st[it.id]=s;n++;}});
+  if(n)logEv("LADMIG",n);}
+function next(){ladMig();
   if(!$("#conv").hidden||!$("#offer").hidden)return;
   rollover();hush();
   const hardOK=hardHist.slice(-3).every(x=>!x); // 틀린 항목은 4문제 중 1개까지
@@ -609,6 +616,7 @@ function answer(it,help){
   a.append(el("div","mean",it.m));
   if(it.parts&&help){const ps=el("div","parts");it.parts.forEach(([j,mm,k])=>{const c=el("span","part "+k);c.append(el("span","pj",j));c.append(el("span","pm",mm));ps.append(c);});a.append(ps);}
   const r=el("button","replay");r.innerHTML=PLAY+"<span>다시 듣기</span>";r.onclick=()=>{hush();say(it.ja);};a.append(r);
+  if(it.gn){const tp=el("div","tip");tp.innerHTML="<b>말 만드는 법</b> ";tp.append(document.createTextNode(it.gn));a.append(tp);}
   if(it.tip){const tp=el("div","tip");tp.innerHTML="<b>판매 노하우</b> ";tp.append(document.createTextNode(it.tip));a.append(tp);}
   return a;}
 function pickWords(it,ws){const bar=$("#actin");bar.innerHTML="";const sel=new Set();
@@ -644,7 +652,7 @@ function show(c,resume){
     d.append(el("p",null,"다음 복습 시간이 되면 다시 나와요. 시간을 두고 다시 열어 주세요."));card.append(d);return;}
   const it=BY[c.id];stage(it.t);const st=S.st[it.id];const help=!st||(st.ok||0)<3;
   const kd=el("div","kind");const l=el("span");
-  if(c.type==="intro")l.append(el("b",null,"새 "+TLABEL[it.t]));else if(c.type==="relearn")l.append(el("b",null,TLABEL[it.t]+" · 쪼개서 다시 배우기"));else l.textContent=c.chain?"복습 대화 "+c.chain:TLABEL[it.t]+(c.again?" · 다시 한 번":" 복습");
+  if(c.type==="intro")l.append(el("b",null,"새 "+TL(it)));else if(c.type==="relearn")l.append(el("b",null,TL(it)+" · 쪼개서 다시 배우기"));else l.textContent=c.chain?"복습 대화 "+c.chain:TL(it)+(c.again?" · 다시 한 번":" 복습");
   kd.append(l);kd.append(el("span",null,reviewOnly?"복습 먼저":(it.g?"묶음 "+it.g:"대화")));card.append(kd);
   if(it.cue)card.append(cueBlock(it.cue));
   if(c.type==="relearn"){
