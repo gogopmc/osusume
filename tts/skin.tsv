@@ -48,3 +48,13 @@ skin-en-s5b	en	Press the moisture meter in the air. After the beep-beep, wait on
 skin-zh-s5b	zh	先在空中按下水分测试仪。听到嘀嘀声后，等一秒，再贴在脸颊上。	0%	zh-CN-XiaoxiaoNeural	
 skin-tw-s5b	zh	先在空中按下水分測試儀。聽到嗶嗶聲後，等一秒，再貼在臉頰上。	0%	zh-TW-HsiaoChenNeural	
 skin-ja-s5b	ja	水分計を空中で押してください。ピピッと鳴ったら、1秒待ってからほおに当ててください。	0%	ja-JP-NanamiNeural	
+skin-ko-s4b	ko	눈을 감아 주세요. 촬영은 네 번 진행돼요. 빛이 네 번 반짝이는 동안 절대 눈을 뜨지 마세요.	0%	ko-KR-SunHiNeural	
+skin-ko-done	ko	촬영이 끝났어요. 이제 눈을 뜨고, 천천히 얼굴을 빼 주세요.	0%	ko-KR-SunHiNeural	
+skin-en-s4b	en	Please close your eyes. We will take four photos. Keep your eyes closed while the light flashes four times.	0%	en-US-JennyNeural	
+skin-en-done	en	All done! You can open your eyes now, and slowly move back.	0%	en-US-JennyNeural	
+skin-zh-s4b	zh	请闭上眼睛。一共拍摄四次，灯光闪烁四次期间，请不要睁眼。	0%	zh-CN-XiaoxiaoNeural	
+skin-zh-done	zh	拍摄结束了。现在可以睁开眼睛，慢慢把脸移出来。	0%	zh-CN-XiaoxiaoNeural	
+skin-tw-s4b	zh	請閉上眼睛。一共拍攝四次，燈光閃爍四次期間，請不要睜眼。	0%	zh-TW-HsiaoChenNeural	
+skin-tw-done	zh	拍攝結束了。現在可以睜開眼睛，慢慢把臉移出來。	0%	zh-TW-HsiaoChenNeural	
+skin-ja-s4b	ja	目を閉じてください。撮影は4回行います。光が4回光る間は、目を開けないでください。	0%	ja-JP-NanamiNeural	
+skin-ja-done	ja	撮影が終わりました。目を開けて、ゆっくりお顔を離してください。	0%	ja-JP-NanamiNeural	
