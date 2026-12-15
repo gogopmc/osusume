@@ -47,7 +47,8 @@ jobs:
                   print('SKIP (no voice)',fid,voice);continue
               body=html.escape(text)
               if sty: body=f"<mstts:express-as style='{sty}'>{body}</mstts:express-as>"
-              ssml=f"<speak version='1.0' xmlns:mstts='http://www.w3.org/2001/mstts' xml:lang='{loc}'><voice name='{voice}'><prosody rate='{rate}'>{body}</prosody></voice></speak>"
+              inner=body if ('DragonHD' in voice and rate in ('0%','')) else f"<prosody rate='{rate}'>{body}</prosody>"
+              ssml=f"<speak version='1.0' xmlns:mstts='http://www.w3.org/2001/mstts' xml:lang='{loc}'><voice name='{voice}'>{inner}</voice></speak>"
               req=urllib.request.Request(url,data=ssml.encode(),headers={'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':('audio-48khz-96kbitrate-mono-mp3' if fid.startswith(('vt-','skin2-')) else 'audio-24khz-48kbitrate-mono-mp3'),'User-Agent':'osusume'})
               for t in range(4):
                   try:
