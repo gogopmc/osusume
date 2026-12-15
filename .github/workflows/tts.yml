@@ -20,6 +20,16 @@ jobs:
           import os,urllib.request,html,time,sys
           key=os.environ['KEY'];reg=os.environ.get('REGION') or 'koreacentral'
           url=f'https://{reg}.tts.speech.microsoft.com/cognitiveservices/v1'
+          import json
+          os.makedirs('audio',exist_ok=True)
+          try:
+              lr=urllib.request.Request(f'https://{reg}.tts.speech.microsoft.com/cognitiveservices/voices/list',headers={'Ocp-Apim-Subscription-Key':key,'User-Agent':'osusume'})
+              VL=json.loads(urllib.request.urlopen(lr,timeout=30).read())
+              keep=[{k:v.get(k) for k in ('ShortName','Locale','Gender','VoiceType','StyleList','SecondaryLocaleList')} for v in VL if v.get('Locale','')[:2] in ('ko','en','zh','ja') or 'Multilingual' in v.get('ShortName','') or 'DragonHD' in v.get('ShortName','')]
+              json.dump(keep,open('audio/voices.json','w',encoding='utf-8'),ensure_ascii=False,indent=0)
+              NAMES={v['ShortName'] for v in VL}
+          except Exception as e:
+              print('voice list ERR',e);NAMES=None
           V={'ja':('ja-JP','ja-JP-NanamiNeural'),'ko':('ko-KR','ko-KR-SunHiNeural'),'zh':('zh-CN','zh-CN-XiaoxiaoNeural'),'en':('en-US','en-US-JennyNeural')}
           os.makedirs('audio',exist_ok=True);n=fail=0
           import glob
@@ -32,10 +42,13 @@ jobs:
               if os.path.exists(out): continue
               loc,voice=V[lang]
               voice=vo or voice
+              loc=voice[:5]
+              if NAMES is not None and voice not in NAMES:
+                  print('SKIP (no voice)',fid,voice);continue
               body=html.escape(text)
               if sty: body=f"<mstts:express-as style='{sty}'>{body}</mstts:express-as>"
               ssml=f"<speak version='1.0' xmlns:mstts='http://www.w3.org/2001/mstts' xml:lang='{loc}'><voice name='{voice}'><prosody rate='{rate}'>{body}</prosody></voice></speak>"
-              req=urllib.request.Request(url,data=ssml.encode(),headers={'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-24khz-48kbitrate-mono-mp3','User-Agent':'osusume'})
+              req=urllib.request.Request(url,data=ssml.encode(),headers={'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':('audio-48khz-96kbitrate-mono-mp3' if fid.startswith(('vt-','skin2-')) else 'audio-24khz-48kbitrate-mono-mp3'),'User-Agent':'osusume'})
               for t in range(4):
                   try:
                       d=urllib.request.urlopen(req,timeout=30).read();open(out,'wb').write(d);n+=1;break
