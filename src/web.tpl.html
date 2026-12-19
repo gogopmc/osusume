@@ -370,8 +370,11 @@ const LN=LANG==="zh"?"중국어":LANG==="en"?"영어":"일본어";
 const UNITS=LANG==="zh"?(window.__UNITS_ZH||[]):LANG==="en"?(window.__UNITS_EN||[]):[{id:"u1",title:"여드름 자국이 남아요",W:WORDS,S:SENTS,D:DIALOG}].concat(window.__EXTRA_UNITS||[]);
 const PRE=(U,u)=>LANG==="zh"?"z"+U.id+"-":LANG==="en"?"e"+U.id+"-":(u===0?"":U.id+"-");
 const UK=u=>LANG==="zh"?"z"+u:LANG==="en"?"e"+u:u;
+/* 일본어: 사다리(__JA_LAD)·말 틀 설명(gn)·섞기 문장(__JA_MIX)을 단원에 붙인다 */
+const JL=LANG==="ja"?(window.__JA_LAD||{}):{},JM=LANG==="ja"?(window.__JA_MIX||{}):{};
+if(LANG==="ja")UNITS.forEach((U,u)=>{const m=JM[u];if(!m)return;U.W=U.W.concat(m.W||[]);U.S=U.S.concat(m.S||[]);});
 const ITEMS=[];const BY={};
-UNITS.forEach((U,u)=>{const pre=PRE(U,u);const add=(x,t)=>ITEMS.push({...x,id:pre+x.id,dn:x.dn?x.dn.map(d=>pre+d):undefined,t,u});
+UNITS.forEach((U,u)=>{const pre=PRE(U,u);const add=(x,t)=>{const dn=x.dn||(JL[u]&&JL[u][x.id]);const gn=x.gn||(JM[u]&&JM[u].gn&&JM[u].gn[x.id]);ITEMS.push({...x,id:pre+x.id,dn:dn?dn.map(d=>pre+d):undefined,gn,t,u});};
   const gm=Math.max(...U.W.map(w=>w.g),...U.S.map(s=>s.g));
   for(let g=1;g<=gm;g++){U.W.filter(w=>w.g===g).forEach(w=>add(w,"w"));U.S.filter(s=>s.g===g).forEach(s=>add(s,"s"));}
   U.D.forEach((d,i)=>{if(d.r==="c"&&d.ja.length>=6)add({...d,id:"c"+i},"l");if(d.r==="s"){const prev=U.D[i-1];add({...d,cue:prev&&prev.r==="c"?prev:null},"d");}});});
@@ -406,7 +409,7 @@ function docFor(n){return docBase?docBase.doc("osu-p-"+Array.from(n).map(c=>c.co
 /* ---------- 숨김 학습 로그 (화면에 안 보임, 오류 점검용) ----------
    기기: localStorage "osusume-log-이름" 최근 5000건 / 계정 DB: "osu-log-사용자키-날짜" 하루치 문서
    한 줄 = [시각, 문제번호(step), 세션ID, 종류, ...내용] */
-const APP_VER="v45";let LOGDAY=[],logT=null,logDayKey="";
+const APP_VER="v46";let LOGDAY=[],logT=null,logDayKey="";
 function ukey(n){return Array.from(n).map(c=>c.codePointAt(0).toString(36)).join("");}
 function logEv(type,...a){if(!me)return;try{const e=[Date.now(),S.step,SESS,type,...a];
   const k="osusume-log-"+me;const all=lsGet(k,[]);all.push(e);if(all.length>5000)all.splice(0,all.length-5000);lsSet(k,all);
@@ -449,12 +452,26 @@ const AUD=__AUD__;
 const src=t=>{if(t.startsWith("ko:")){const k=AUD.ko[t.slice(3)];return k?"audio/"+k+".mp3":null;}if((AUD[LANG]||{})[t])return "audio/"+AUD[LANG][t]+".mp3";return CLIPS[t]?"data:audio/mpeg;base64,"+CLIPS[t]:null;};
 let unlocked=false;document.addEventListener("pointerdown",()=>{if(unlocked)return;unlocked=true;
   [player,sfx].forEach(a=>{try{a.muted=true;a.src=src("__ok");a.play().then(()=>{a.pause();a.muted=false;}).catch(()=>{a.muted=false;});}catch(e){}});},{capture:true});
-let tok=0;
+let tok=0,sayN=0;
 let dingP=Promise.resolve(),speaking=false;
 sfx.addEventListener("playing",()=>{if(speaking){try{sfx.pause();}catch(e){}}});
+/* 음성 파일은 기기에 저장해 두고(파일 이름이 내용 해시라 바뀌지 않음) 다음부터 바로 재생. 사이트를 다시 배포해도 다시 받지 않는다 */
+const AC="trini-aud1",AMEM=new Map();let acache=null;
+function openAC(){if(acache)return acache;acache=(window.caches?caches.open(AC):Promise.reject()).catch(()=>null);return acache;}
+function getAud(u){if(!u||u.startsWith("data:"))return Promise.resolve(u);const m=AMEM.get(u);if(m)return m;
+  const p=openAC().then(c=>(c?c.match(u):null).then(r=>r||fetch(u).then(r=>{if(!r.ok)throw 0;if(c)c.put(u,r.clone()).catch(()=>{});return r;})))
+    .then(r=>r.blob()).then(b=>URL.createObjectURL(b)).catch(()=>{AMEM.delete(u);return u;});
+  AMEM.set(u,p);return p;}
+let preQ=[],preBusy=false;
+function prefetch(ts){ts.forEach(t=>{const u=src(t);if(u&&!u.startsWith("data:")&&!AMEM.has(u)&&!preQ.includes(u))preQ.push(u);});if(preQ.length>60)preQ=preQ.slice(-60);preRun();}
+function preRun(){if(preBusy||!preQ.length)return;preBusy=true;const u=preQ.shift();getAud(u).finally(()=>{preBusy=false;setTimeout(preRun,30);});}
 function say(t,rate=1){return dingP.then(()=>new Promise(res=>{const s=src(t);if(!s){res();return;}let d=false;const f=()=>{if(!d){d=true;speaking=false;res();}};
-  speaking=true;try{sfx.pause();}catch(e){}
-  try{player.pause();player.muted=false;player.src=s;player.playbackRate=rate;player.onended=f;player.onerror=f;const p=player.play();if(p)p.catch(f);}catch(e){f();}setTimeout(f,Math.max(4000,t.length*600));}));}
+  speaking=true;try{sfx.pause();}catch(e){}const my=++sayN,tk=tok;
+  // 받는 시간은 따로 기다린다(최대 8초). 재생이 시작된 뒤부터 길이 제한을 잰다 — 받는 중에 다음 음성으로 넘어가던 문제 방지
+  const lt=setTimeout(f,8000);
+  getAud(s).then(u=>{if(d||my!==sayN||tk!==tok){clearTimeout(lt);return f();}
+    try{player.pause();player.muted=false;player.src=u;player.playbackRate=rate;player.onended=f;player.onerror=f;
+      player.onplaying=()=>{clearTimeout(lt);setTimeout(f,Math.max(4000,t.length*600));};const p=player.play();if(p)p.catch(()=>{clearTimeout(lt);f();});}catch(e){clearTimeout(lt);f();}});}));}
 const synth=window.speechSynthesis||null;let koV=null;
 function pickKo(){if(!synth)return;koV=synth.getVoices().find(v=>/^ko/i.test(v.lang))||null;}
 if(synth){pickKo();synth.onvoiceschanged=pickKo;}
@@ -464,6 +481,10 @@ function ding(k){try{player.pause();speaking=false;sfx.muted=false;sfx.src=src(k
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- scheduling ---------- */
+/* 맞혔을 때 다음 간격: 연속으로 맞힐수록 길게. 첫날 확인 뒤엔 다음 날, 3번째 4일, 4번째부터는 한 달 이상(졸업) */
+function nextIvl(st){const k=st.ok||1,v=st.ivl||FIRST;if(k<=1)return v*MULT.ok;if(k===2)return Math.max(v*MULT.ok,1440);if(k===3)return Math.max(v*4,4*1440);return Math.max(v*4,30*1440);}
+/* 익숙한 항목: 남는 시간 채우기용 출제에서는 빼서, 아는 문제가 계속 나오지 않게 한다 */
+const mature=it=>{const st=S.st[it.id];return !!st&&(st.kn||st.eo||(st.ok||0)>=3||(st.ivl||0)>=1440);};
 function schedule(st,ivl){st.ivl=Math.min(MAX_IVL,Math.max(MIN_IVL,ivl));
   if(st.ivl<60){st.dueStep=S.step+Math.round(st.ivl);st.dueAt=null;}else{st.dueAt=Date.now()+st.ivl*MIN;st.dueStep=null;}}
 let cur=null,reviewOnly=false,retryQ=[];
@@ -549,10 +570,10 @@ function next(){ladMig();
   const nwFirst=unl[0];
   const nw=unl.slice(0,8).find(it=>dnOK(it)&&relFree(it)&&(WIN[it.id]||[]).every(w=>w===it.id||S.st[w]));
   if(reviewOnly){if(due.length)return show({why:"p5",type:"quiz",id:due[0].id});reviewOnly=false;toast("밀린 복습 끝! 이제 새 내용이에요.");}
-  const pool=learned().filter(it=>!covered(it)&&ready(it)&&okT(it)&&(hardOK||!hard(it)));
+  const pool=learned().filter(it=>!covered(it)&&!mature(it)&&ready(it)&&okT(it)&&(hardOK||!hard(it)));
   const per=(level(S.xp).lv<=3||learned().length<20)?1:2; // 초반·저레벨은 새 1 : 복습 1, 이후 새 1 : 복습 2
-  const byFresh=(a,b)=>((sessN[a.id]||0)-(sessN[b.id]||0))||(mastery(a)-mastery(b))||((S.st[a.id].seen||0)-(S.st[b.id].seen||0));
-  if((S.newRun||0)>=3){const o=learned().filter(it=>!covered(it)&&S.step-(S.st[it.id].seen||0)>=2&&okT(it)&&(sessN[it.id]||0)<SESS_MAX).sort(byFresh);if(o.length)return show({why:"p6",type:"quiz",id:o[0].id});}
+  const byFresh=(a,b)=>((sessN[a.id]||0)-(sessN[b.id]||0))||((S.st[a.id].ivl||0)-(S.st[b.id].ivl||0))||(mastery(a)-mastery(b))||((S.st[a.id].seen||0)-(S.st[b.id].seen||0));
+  if((S.newRun||0)>=3){const o=learned().filter(it=>!covered(it)&&!mature(it)&&S.step-(S.st[it.id].seen||0)>=2&&okT(it)&&(sessN[it.id]||0)<SESS_MAX).sort(byFresh);if(o.length)return show({why:"p6",type:"quiz",id:o[0].id});}
   if(nw&&(pool.length<MIN_POOL||(S.sinceNew||0)>=per||!due.length))return introOrListen(nw);
   if(due.length)return show({why:"p7",type:"quiz",id:due[0].id});
   if(nw)return introOrListen(nw);
@@ -572,7 +593,7 @@ function grade(id,kind){const _b=snap(id);setTimeout(()=>logEv("GRADE",id,kind,{
   if(kind==="ok")st.eo=1;
   if(kind==="ok"&&st.kn===1){delete st.kn;st.ok=(st.ok||0)+1;schedule(st,KNOWN2);}
   else if(kind==="ok"&&st.lad!=null){st.ok=(st.ok||0)+1;st.lad++;if(st.lad>=LADDER.length){delete st.lad;schedule(st,60);}else{st.dueStep=S.step+LADDER[st.lad];st.dueAt=null;}}
-  else if(kind==="ok"){st.ok=(st.ok||0)+1;schedule(st,st.ivl*MULT.ok);const I=BY[id];if(I.t==="s"||I.t==="d")creditWords(I);}
+  else if(kind==="ok"){st.ok=(st.ok||0)+1;schedule(st,nextIvl(st));const I=BY[id];if(I.t==="s"||I.t==="d")creditWords(I);}
   else if(kind==="no"){delete st.kn;if(st.lad!=null)st.lad=0;st.wrong=(st.wrong||0)+1;st.ok=0;S.todayWrong[id]=(S.todayWrong[id]||0)+1;
     if(st.swS!==SESS){st.swS=SESS;st.sw=0;}st.sw++;st.ivl=Math.max(MIN_IVL,st.ivl*MULT.no);retryQ=retryQ.filter(x=>x.id!==id);
     if(st.sw>=4){st.dueAt=Date.now()+12*60*MIN;st.dueStep=null;toast("이 표현은 오늘은 쉬고, 다음에 맨 먼저 나와요");}
@@ -612,7 +633,7 @@ function answer(it,help){
   const a=el("div","answer"+(it.ja.length>22?" long":""));a.append(el("div","jbig ja",it.ja));
   if(it.rd)a.append(el("div","reading",it.rd));
   const pr=el("div","pron",it.p);
-  if(!it.p);else if(help)a.append(pr);else{const b=el("button","peek","한글 발음 보기");b.onclick=()=>b.replaceWith(pr);a.append(b);}
+  if(it.p)a.append(pr); // 한글 독음은 정답 화면에 항상 보인다
   a.append(el("div","mean",it.m));
   if(it.parts&&help){const ps=el("div","parts");it.parts.forEach(([j,mm,k])=>{const c=el("span","part "+k);c.append(el("span","pj",j));c.append(el("span","pm",mm));ps.append(c);});a.append(ps);}
   const r=el("button","replay");r.innerHTML=PLAY+"<span>다시 듣기</span>";r.onclick=()=>{hush();say(it.ja);};a.append(r);
@@ -637,7 +658,7 @@ function pickParts(it){const bar=$("#actin");bar.innerHTML="";const sel=new Set(
 function knownBtn(fn){const b=el("button","known","이미 알아요 · 덜 나오게");b.onclick=fn;return b;}
 let unitHist=[],typeHist=[];
 let guard=0;
-function show(c,resume){
+function show(c,resume){try{const it0=BY[c.id];const ts=[];const addI=x=>{if(!x)return;ts.push(x.ja,"ko:"+x.m);if(x.cue)ts.push(x.cue.ja);};addI(it0);(it0&&it0.dn||[]).forEach(d=>addI(BY[d]));dueList().slice(0,8).forEach(addI);ITEMS.filter(x=>!S.st[x.id]).slice(0,4).forEach(addI);prefetch(ts);}catch(e){}
   // 안전장치: 직전 2문제와 같은 항목·같은 일본어면 다른 문제로 바꾼다
   if(c.id&&!BY[c.id]){logEv("BADID",c.id);return next();}
   if(!resume&&c.id&&c.type!=="done"&&c.type!=="intro"&&guard<4){const it=BY[c.id];const rec=S.recent||[];
@@ -767,9 +788,9 @@ function tab(name){hush();$("#actbar").hidden=name!=="study";$("#mainView").clas
   if(name==="status")renderStatus();if(name==="script")renderScript();if(name==="study"){if(!cur||cur.type==="done")next();else show(cur,true);}hud();}
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $("#quitBtn").onclick=showSummary;
-function toStart(){remoteReady=false;hush();$("#actbar").hidden=true;$("#mainView").hidden=true;$("#tabs").hidden=true;$("#startView").hidden=false;showAll=false;picked=null;renderProfiles();try{showTip()}catch(e){}}
+function toStart(){lsSet("trini-auto","");remoteReady=false;hush();$("#actbar").hidden=true;$("#mainView").hidden=true;$("#tabs").hidden=true;$("#startView").hidden=false;showAll=false;picked=null;renderProfiles();try{showTip()}catch(e){}}
 $("#addBtn").onclick=addProfile;$("#pin").addEventListener("keydown",e=>{if(e.key==="Enter")$("#goBtn").click();});$("#newName").addEventListener("keydown",e=>{if(e.key==="Enter")addProfile();});
-$("#goBtn").onclick=async()=>{if(!picked)return;lsSet("osusume-last",picked);const pv=$("#pin").value.trim();
+$("#goBtn").onclick=async()=>{if(!picked)return;lsSet("osusume-last",picked);lsSet("trini-auto",picked);const pv=$("#pin").value.trim();
   if(!/^\d{4}$/.test(pv)){toast("비밀번호 숫자 4자리를 입력해 주세요");return;}
   if(pins[picked]&&pins[picked]!==pv){toast("비밀번호가 맞지 않아요");$("#pin").value="";return;}
   if(!pins[picked]){pins[picked]=pv;lsSet(PINKEY,pins);if(window.__pd)window.__pd.set({list:profiles,pins}).catch(()=>{});toast("비밀번호를 정했어요. 다음부터 이 번호로 들어와요");}
@@ -796,6 +817,8 @@ function levelUp(n){const o=$("#lvup");$("#lvN").textContent=n;
 let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2600);}
 let hiddenAt=0;document.addEventListener("visibilitychange",()=>{logEv(document.hidden?"HIDE":"BACK");if(document.hidden){hiddenAt=Date.now();flushLog();hush();}else if(me&&hiddenAt&&Date.now()-hiddenAt>30*MIN){startSession();hud();tab("study");}});
 renderProfiles();
+/* 자동 로그인: 이 기기에서 마지막으로 들어온 사람으로 바로 시작. '사용자 바꾸기'를 누르면 꺼진다 */
+(()=>{try{const a=lsGet("trini-auto","");if(a&&pins[a]&&profiles.includes(a)){picked=a;$("#pin").value=pins[a];setTimeout(()=>$("#goBtn").click(),0);}}catch(e){}})();
 
 // ===== 대화 연습 =====
 const CUST=LANG==="zh"?Array.from({length:6},(_,i)=>"img/z"+(i+1)+".jpg"):LANG==="en"?Array.from({length:6},(_,i)=>"img/e"+(i+1)+".jpg"):Array.from({length:15},(_,i)=>"img/c"+(i+1)+".jpg");

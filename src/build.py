@@ -18,7 +18,13 @@ for t in zt:
   if t and t not in a['zh']:
     i=h('zh','zh-CN-XiaoxiaoNeural','0%',t);a['zh'][t]=i
     if i not in have:new.append(f"{i}\tzh\t{t}\t0%\tzh-CN-XiaoxiaoNeural\t");have.add(i)
+jm=json.loads(subprocess.check_output(['node','-e','const vm=require("vm"),fs=require("fs");const c={window:{}};vm.createContext(c);vm.runInContext(fs.readFileSync("ladder_ja.js","utf8"),c);const o=[];for(const m of Object.values(c.window.__JA_MIX))for(const x of [...m.W,...m.S])o.push([x.ja,x.m]);console.log(JSON.stringify(o))']))
+for t,mm in jm:
+  if t not in a['ja']:
+    i=h('ja','ja-JP-MayuNeural','0%',t);a['ja'][t]=i
+    if i not in have:new.append(f"{i}\tja\t{t}\t0%\tja-JP-MayuNeural\t");have.add(i)
 allm=json.loads(subprocess.check_output(['node','-e','const vm=require("vm"),fs=require("fs");const c={window:{}};vm.createContext(c);for(const f of ["content.js","units23.js","units47.js","units89.js","units1012.js","units1315.js","units_zh.js","units_zh2.js"])vm.runInContext(fs.readFileSync(f,"utf8"),c);vm.runInContext("var __o=[];for(const x of [...WORDS,...SENTS,...DIALOG])__o.push(x.m);for(const U of [...window.__EXTRA_UNITS,...window.__UNITS_ZH])for(const x of [...U.W,...U.S,...U.D])__o.push(x.m);",c);console.log(JSON.stringify(c.__o))']))
+allm+=[mm for t,mm in jm]
 for m in allm:
   if m and m not in a['ko']:
     i=h('ko','ko-KR-SunHiNeural','+12%',m);a['ko'][m]=i
@@ -26,7 +32,7 @@ for m in allm:
 json.dump(a,open('audmap.json','w'),ensure_ascii=False)
 if new:open(ROOT+'/tts/list.tsv','a',encoding='utf-8').write(('' if tsv.endswith('\n') else '\n')+'\n'.join(new)+'\n')
 print('new tts',len(new))
-files=['content.js','units23.js','units47.js','units89.js','units1012.js','units1315.js','units_zh.js','units_zh2.js','units_en.js']
+files=['content.js','units23.js','units47.js','units89.js','units1012.js','units1315.js','ladder_ja.js','units_zh.js','units_zh2.js','units_en.js']
 content='\n'.join(open(f).read() for f in files)
 c=json.load(open('clips2.json'));clips={k:v for k,v in c.items() if k.startswith('__')}
 s=open('web.tpl.html').read().replace('__CONTENT__',content).replace('__CLIPS__',json.dumps(clips)).replace('__AUD__',json.dumps(a,ensure_ascii=False))
