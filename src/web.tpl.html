@@ -727,7 +727,7 @@ function showSummary(){logEv("QUIT",{today:S.todayN,wrong:S.todayWrong});flushLo
   if(!w.length)p2.append(el("div","empty","오늘 틀린 표현이 없어요. 완벽해요!"));else{const l=el("div","wl");w.forEach(([id,c])=>BY[id]&&l.append(wrongItem(BY[id],c)));p2.append(l);}
   v.append(p2);
   const b1=el("button","btn primary","조금 더 할래요");b1.style.width="100%";b1.onclick=()=>tab("study");
-  const b2=el("button","btn ghost","사용자 바꾸기");b2.style.cssText="width:100%;margin-top:10px";b2.onclick=toStart;
+  const b2=el("button","btn ghost","사용자/언어 바꾸기");b2.style.cssText="width:100%;margin-top:10px";b2.onclick=toStart;
   v.append(b1,b2);
   ["study","status","script"].forEach(x=>$("#"+x).hidden=true);v.hidden=false;
   document.querySelectorAll("nav.tabs button").forEach(x=>x.setAttribute("aria-selected","false"));
