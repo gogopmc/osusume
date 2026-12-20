@@ -1817,7 +1817,7 @@ function docFor(n){return docBase?docBase.doc("osu-p-"+Array.from(n).map(c=>c.co
 /* ---------- 숨김 학습 로그 (화면에 안 보임, 오류 점검용) ----------
    기기: localStorage "osusume-log-이름" 최근 5000건 / 계정 DB: "osu-log-사용자키-날짜" 하루치 문서
    한 줄 = [시각, 문제번호(step), 세션ID, 종류, ...내용] */
-const APP_VER="v47";let LOGDAY=[],logT=null,logDayKey="";
+const APP_VER="v48";let LOGDAY=[],logT=null,logDayKey="";
 function ukey(n){return Array.from(n).map(c=>c.codePointAt(0).toString(36)).join("");}
 function logEv(type,...a){if(!me)return;try{const e=[Date.now(),S.step,SESS,type,...a];
   const k="osusume-log-"+me;const all=lsGet(k,[]);all.push(e);if(all.length>5000)all.splice(0,all.length-5000);lsSet(k,all);
@@ -1839,7 +1839,7 @@ let fbRes;const fbP=new Promise(r=>fbRes=r);
   firebase.initializeApp({apiKey:"AIzaSyBRtZT_GIaFAG6XWZmYAbZKL352OmlA8UU",authDomain:"trinity-osusume.firebaseapp.com",projectId:"trinity-osusume",storageBucket:"trinity-osusume.firebasestorage.app",messagingSenderId:"973094802398",appId:"1:973094802398:web:e78ae5d16be461ded2034f"});
   docBase=firebase.firestore().collection("osusume");fbRes();
   const pd=docBase.doc("osu-profiles");const ps=await pd.get();
-  if(ps.exists){const rp=ps.data().pins||{};Object.keys(rp).forEach(k=>{if(!pins[k])pins[k]=rp[k];});lsSet(PINKEY,pins);const list=(ps.data().list)||[];let ch=false;list.forEach(n=>{if(!profiles.includes(n)){profiles.push(n);ch=true;}});if(ch){lsSet(PKEY,profiles);if(!picked)picked=profiles[0];renderProfiles();}}
+  if(ps.exists){const rp=ps.data().pins||{};Object.keys(rp).forEach(k=>{if(!pins[k])pins[k]=rp[k];});lsSet(PINKEY,pins);const list=(ps.data().list)||[];let ch=false;list.forEach(n=>{if(!profiles.includes(n)){profiles.push(n);ch=true;}});if(ch){lsSet(PKEY,profiles);if(!picked)picked=profiles[0];renderProfiles();}tryAuto();}
   window.__pd=pd;pd.set({list:profiles,pins}).catch(()=>{});
   if(me)pullRemote();}catch(e){fbRes();}})();
 let remoteReady=false;
@@ -2209,7 +2209,7 @@ $("#goBtn").onclick=async()=>{if(!picked)return;lsSet("osusume-last",picked);lsS
   if(!/^\d{4}$/.test(pv)){toast("비밀번호 숫자 4자리를 입력해 주세요");return;}
   if(pins[picked]&&pins[picked]!==pv){toast("비밀번호가 맞지 않아요");$("#pin").value="";return;}
   if(!pins[picked]){pins[picked]=pv;lsSet(PINKEY,pins);if(window.__pd)window.__pd.set({list:profiles,pins}).catch(()=>{});toast("비밀번호를 정했어요. 다음부터 이 번호로 들어와요");}
-  $("#pin").value="";me=picked;S=Object.assign(fresh(),lsGet(SKEY(me),{}));if(S.v!==1)S=fresh();
+  $("#pin").value="";me=picked;S=Object.assign(fresh(),lsGet(SKEY(me),{}));if(S.v!==1)S=fresh();logEv("LOGIN",{auto:!!window.__autoLogin,boot:window.__autoBoot});
   // 이 기기에 진도가 있으면 바로 시작하고 서버 기록은 뒤에서 맞춘다. 맞추기 전엔 서버에 저장하지 않는다(0으로 덮어쓰기 방지)
   remoteReady=false;const who=me;const hasLocal=Object.keys(S.st||{}).length>0;
   const merge=r=>{if(me!==who)return;if(r&&r.v===1){const nl=Object.keys(S.st||{}).length,nr=Object.keys(r.st||{}).length;
@@ -2233,7 +2233,11 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 let hiddenAt=0;document.addEventListener("visibilitychange",()=>{logEv(document.hidden?"HIDE":"BACK");if(document.hidden){hiddenAt=Date.now();flushLog();hush();}else if(me&&hiddenAt&&Date.now()-hiddenAt>30*MIN){startSession();hud();tab("study");}});
 renderProfiles();
 /* 자동 로그인: 이 기기에서 마지막으로 들어온 사람으로 바로 시작. '사용자 바꾸기'를 누르면 꺼진다 */
-(()=>{try{const a=lsGet("trini-auto","");if(a&&pins[a]&&profiles.includes(a)){picked=a;$("#pin").value=pins[a];setTimeout(()=>$("#goBtn").click(),0);}}catch(e){}})();
+/* 자동 로그인 대상이 아직 없으면(업데이트 전 사용자) 마지막으로 들어온 사람으로. 이름 목록·비밀번호가 서버에서 늦게 와도 다시 시도 */
+let autoTried=false;window.__autoBoot={a:lsGet("trini-auto",null),last:lsGet("osusume-last",null),pin:!!pins[lsGet("trini-auto",null)||lsGet("osusume-last","")],prof:profiles.length,t:Date.now()};
+function tryAuto(){if(autoTried||me)return;try{let a=lsGet("trini-auto",null);if(a===null)a=lsGet("osusume-last","");if(!a||!pins[a])return;
+  autoTried=true;picked=a;window.__autoLogin=true;$("#pin").value=pins[a];setTimeout(()=>$("#goBtn").click(),0);}catch(e){}}
+tryAuto();
 
 // ===== 대화 연습 =====
 const CUST=LANG==="zh"?Array.from({length:6},(_,i)=>"img/z"+(i+1)+".jpg"):LANG==="en"?Array.from({length:6},(_,i)=>"img/e"+(i+1)+".jpg"):Array.from({length:15},(_,i)=>"img/c"+(i+1)+".jpg");
