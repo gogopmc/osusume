@@ -376,7 +376,7 @@ const UK=u=>LANG==="zh"?"z"+u:LANG==="en"?"e"+u:u;
 const JL=LANG==="ja"?(window.__JA_LAD||{}):{},JM=LANG==="ja"?(window.__JA_MIX||{}):{};
 if(LANG==="ja")UNITS.forEach((U,u)=>{const m=JM[u];if(!m)return;U.W=U.W.concat(m.W||[]);U.S=U.S.concat(m.S||[]);});
 const ITEMS=[];const BY={};
-UNITS.forEach((U,u)=>{const pre=PRE(U,u);const add=(x,t)=>{const dn=x.dn||(JL[u]&&JL[u][x.id]);const gn=x.gn||(JM[u]&&JM[u].gn&&JM[u].gn[x.id]);ITEMS.push({...x,id:pre+x.id,dn:dn?dn.map(d=>pre+d):undefined,gn,t,u});};
+UNITS.forEach((U,u)=>{const pre=PRE(U,u);const add=(x,t)=>{const dn=x.dn||(JL[u]&&JL[u][x.id]);const gn=x.gn||(JM[u]&&JM[u].gn&&JM[u].gn[x.id]);ITEMS.push({...x,id:pre+x.id,dn:dn?dn.map(d=>d[0]==="="?d.slice(1):pre+d):undefined,gn,t,u});};
   const gm=Math.max(...U.W.map(w=>w.g),...U.S.map(s=>s.g));
   for(let g=1;g<=gm;g++){U.W.filter(w=>w.g===g).forEach(w=>add(w,"w"));U.S.filter(s=>s.g===g).forEach(s=>add(s,"s"));}
   U.D.forEach((d,i)=>{if(d.r==="c"&&d.ja.length>=6)add({...d,id:"c"+i},"l");if(d.r==="s"){const prev=U.D[i-1];add({...d,cue:prev&&prev.r==="c"?prev:null},"d");}});});
@@ -388,7 +388,7 @@ const UP={};ITEMS.forEach(i=>(i.dn||[]).forEach(c=>(UP[c]=UP[c]||[]).push(i.id))
 const walk=(id,m)=>{const out=new Set(),q=[...(m(id)||[])];while(q.length){const a=q.pop();if(!out.has(a)){out.add(a);q.push(...(m(a)||[]));}}return [...out];};
 const ANC={},DESC={};ITEMS.forEach(i=>{ANC[i.id]=walk(i.id,x=>UP[x]);DESC[i.id]=walk(i.id,x=>(BY[x]||{}).dn);});
 const dnOK=it=>(it.dn||[]).every(c=>{const s=S.st[c];return s&&(s.eo||s.kn||(s.ok||0)>=1||(s.wrong||0)>=3);});
-const covered=it=>ANC[it.id].some(a=>{const s=S.st[a];return s&&(s.eo||s.kn);});
+const covered=it=>!it.pt&&ANC[it.id].some(a=>{const s=S.st[a];return s&&(s.eo||s.kn);});
 const TLABEL={w:"단어",s:"문장",d:"실전 대화",l:"손님 말 알아듣기"};
 const TL=it=>it.f?"말 틀":TLABEL[it.t];
 
@@ -544,7 +544,7 @@ function introOrListen(it){S.newToday=(S.newToday||0)+1;if(it.dn&&it.dn.length){
 // 새로 생긴 사다리 아래 단계: 위 단계를 이미 맞힌 사람에게는 '이미 앎'으로 넣는다(진도 보존). 기록마다 한 번만
 let migS=null;
 function ladMig(){if(migS===S)return;migS=S;let n=0;
-  ITEMS.forEach(it=>{if(S.st[it.id]||!ANC[it.id].length)return;
+  ITEMS.forEach(it=>{if(S.st[it.id]||!ANC[it.id].length||it.pt)return; // 새 조사·문법 카드(pt)는 직접 배우게 한다
     if(ANC[it.id].some(a=>{const s=S.st[a];return s&&(s.kn||s.eo||(s.ok||0)>=1);})){const s={ok:1,wrong:0,eo:1,seen:S.step};schedule(s,KNOWN1);S.st[it.id]=s;n++;}});
   if(n)logEv("LADMIG",n);}
 function next(){ladMig();
