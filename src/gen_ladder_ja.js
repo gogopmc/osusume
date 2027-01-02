@@ -28,7 +28,8 @@ const MX=JSON.parse(fs.readFileSync('ja_mix_src.json','utf8'));const mix={};
 for(const [u,m] of Object.entries(MX)){const U=c.UN[+u];const by=id=>[...U.W,...U.S].find(x=>x.id===id)||(m.W||[]).find(x=>x.id===id);
   Object.keys(m.gn||{}).forEach(id=>{if(!by(id))throw new Error('gn '+u+' '+id);});
   const W=(m.W||[]).map(w=>{const a=by(w.after);if(!a)throw new Error('after '+w.after);const x={...w,g:a.g};delete x.after;return x;});
-  const S=(m.S||[]).map(s=>{const gs=s.dn.map(d=>{const x=by(d)||W.find(w=>w.id===d);if(!x)throw new Error('dn '+u+' '+s.id+' '+d);return x.g;});return {...s,g:Math.max(...gs)};});
+  // after: 묶음(g)만 맞출 말 틀(문장에 그대로 들어 있지 않은 말, 예: 乾燥しやすい의 틀 なりやすい). 아래 단계(dn)에는 넣지 않는다(신고 u7-x1)
+  const S=(m.S||[]).map(s=>{const gs=(s.after?[s.after]:s.dn).map(d=>{const x=by(d)||W.find(w=>w.id===d);if(!x)throw new Error('dn '+u+' '+s.id+' '+d);return x.g;});const o={...s,dn:s.dn||[],g:Math.max(...gs)};delete o.after;return o;});
   mix[u]={gn:m.gn||{},W,S};}
 // ---- 바닥 단계 채우기(12/28, 사용자 지시: 문장 속 모르는 요소가 없게) ----
 // 문장 전체를 카드 사전(지금 아래 단계 + 앞 단원 카드 + 같은 단원의 앞 묶음 카드 + ja_pd.json)으로 나눈다(DP: 모르는 글자 최소, 그다음 조각 수 최소).
